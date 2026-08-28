@@ -1,0 +1,36 @@
+{
+  "name": "js-utils",
+  "version": "1.0.0",
+  "description": "Type-safe JavaScript/DOM utility helpers",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./types/types.d.ts",
+  "files": [
+    "*.ts",
+    "types/*.d.ts"
+  ],
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config vitest.config.ts",
+    "test:watch": "vitest --config vitest.config.ts",
+    "test:browser": "vitest run --config vitest.browser.config.ts",
+    "playwright:install": "playwright install chromium",
+    "check": "npm run typecheck && npm run test && npm run test:browser"
+  },
+  "keywords": [
+    "typescript",
+    "utilities",
+    "dom",
+    "guards"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^26.4.0",
+    "@types/react": "^19.2.18",
+    "@vitest/browser": "^4.1.11",
+    "@vitest/browser-playwright": "^4.1.11",
+    "playwright": "^1.62.1",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.11"
+  }
+}
