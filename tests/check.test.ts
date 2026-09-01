@@ -70,6 +70,20 @@ describe("check", () => {
       expect(check.isNullish(undefined)).toBe(true);
       expect(check.isNullish(0)).toBe(false);
     });
+
+    it("isFalsy", () => {
+      expect(check.isFalsy(false)).toBe(true);
+      expect(check.isFalsy(0)).toBe(true);
+      expect(check.isFalsy(-0)).toBe(true);
+      expect(check.isFalsy(0n)).toBe(true);
+      expect(check.isFalsy("")).toBe(true);
+      expect(check.isFalsy(null)).toBe(true);
+      expect(check.isFalsy(undefined)).toBe(true);
+      expect(check.isFalsy(NaN)).toBe(true);
+      expect(check.isFalsy("a")).toBe(false);
+      expect(check.isFalsy(1)).toBe(false);
+      expect(check.isFalsy({})).toBe(false);
+    });
   });
 
   describe("Or chains", () => {
@@ -83,6 +97,12 @@ describe("check", () => {
       expect(check.isStringOrNumber("x")).toBe(true);
       expect(check.isStringOrNumber(2)).toBe(true);
       expect(check.isStringOrNumber(true)).toBe(false);
+    });
+
+    it("isNodeOrNumber falls back to the untyped index signature (DOM + core is a cross-domain chain)", () => {
+      expect(check.isNodeOrNumber?.(document.createElement("div"))).toBe(true);
+      expect(check.isNodeOrNumber?.(2)).toBe(true);
+      expect(check.isNodeOrNumber?.(true)).toBe(false);
     });
 
     it("chains more than two types", () => {
@@ -107,6 +127,11 @@ describe("check", () => {
       expect(check.areString(["a", 1, "c"])).toBe(false);
       expect(check.areString([])).toBe(true);
     });
+    it("checks a single type against every item in an iterable - falsy", () => {
+      expect(check.areFalsy([false, 0, "", null, undefined, NaN])).toBe(true);
+      expect(check.areFalsy([false, 1])).toBe(false);
+      expect(check.areFalsy([])).toBe(true);
+    });
 
     it("checks an Or chain against every item in an iterable", () => {
       expect(check.areStringOrNumber(["a", 1, "b"])).toBe(true);
@@ -118,6 +143,16 @@ describe("check", () => {
       expect(check.areStrings(["a", 1, "c"])).toBe(false);
       expect(check.areStringsOrNumbers(["a", 1, "b"])).toBe(true);
       expect(check.areStringsOrNumbersOrBooleans(["a", 1, true])).toBe(true);
+    });
+
+    it("areStringsOrNodesOrBooleans falls back to the untyped index signature (DOM + core is a cross-domain chain)", () => {
+      expect(
+        check.areStringsOrNodesOrBooleans?.([
+          "a",
+          document.createElement("div"),
+          true,
+        ]),
+      ).toBe(true);
     });
 
     it("narrows the argument to the guarded array type", () => {
@@ -160,13 +195,6 @@ describe("check", () => {
 
     it("returns the same function instance on repeated access", () => {
       expect(check.areString).toBe(check.areString);
-    });
-  });
-
-  describe("'And' is not a supported connector", () => {
-    it("returns undefined for And chains", () => {
-      expect(check.isArrayAndObject).toBeUndefined();
-      expect(check.isStringAndNumber).toBeUndefined();
     });
   });
 

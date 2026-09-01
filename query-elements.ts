@@ -1,10 +1,12 @@
 import canQuery from "./can-query";
-import isElement from "./is-element";
-import isHTML from "./is-html";
-import isInput from "./is-input";
-import isInputType from "./is-input-type";
-import isNode from "./is-node";
-import isSVG from "./is-svg";
+import {
+  isElement,
+  isHTML,
+  isInput,
+  isInputType,
+  isNode,
+  isSVG,
+} from "./check";
 import { InputType } from "./types/types";
 
 /**

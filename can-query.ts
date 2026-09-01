@@ -1,6 +1,5 @@
+import { isElement, isInstanceOf } from "./check";
 import getNodeWindow from "./get-node-window";
-import isElement from "./is-element";
-import isInstanceOf from "./is-instance-of";
 
 /** Returns true if the node can be queried with querySelector/querySelectorAll. */
 const canQuery = (

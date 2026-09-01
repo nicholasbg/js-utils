@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   areFalsy,
-  areStrings,
   capitalizeFirstLetter,
   generateId,
   parseBoolean,
@@ -17,11 +16,6 @@ describe("general utility behavior", () => {
   it("validates falsy collections", () => {
     expect(areFalsy([0, "", false, null, undefined, NaN])).toBe(true);
     expect(areFalsy([0, "ok"])).toBe(false);
-  });
-
-  it("validates string collections", () => {
-    expect(areStrings(["a", "b", "c"])).toBe(true);
-    expect(areStrings(["a", 1, "c"])).toBe(false);
   });
 
   it("capitalizes the first letter", () => {

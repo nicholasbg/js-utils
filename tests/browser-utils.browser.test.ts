@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  canQuery,
   isDialog,
   isElement,
   isFile,
@@ -8,6 +7,9 @@ import {
   isHTML,
   isInput,
   isInputType,
+} from "../check";
+import {
+  canQuery,
   queryElements,
   queryHTMLElements,
   queryInputElements,

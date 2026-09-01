@@ -1,10 +1,12 @@
-export type BaseCheck = (val: unknown) => boolean;
-
-export type BaseAreCheck = (vals: Iterable<unknown>) => boolean;
+import type { FormControl, InputType } from "./types/types";
 
 export type FunctionType = (...args: unknown[]) => unknown;
 
-export type TypeName =
+export type NaNType = number & { __brand: "NaN" };
+export type Nullish = undefined | null;
+export type Falsy = false | 0 | 0n | "" | Nullish | NaNType;
+
+type TypeName =
   | "String"
   | "Number"
   | "Boolean"
@@ -17,100 +19,132 @@ export type TypeName =
   | "IterableObj"
   | "Null"
   | "Undefined"
-  | "Nullish";
+  | "Nullish"
+  | "Falsy"
+  | "NaNType";
 
-export type TypeForName<T extends TypeName> = T extends "String"
+// DOM-specific types, kept out of TypeName's Or-chain product and given
+// their own domain (see CheckDOM) so the two sets grow independently instead
+// of compounding into one cubic union - see OrChainOf.
+type DOMTypeName =
+  | "Node"
+  | "Element"
+  | "HTML"
+  | "SVG"
+  | "Input"
+  | "Dialog"
+  | "File"
+  | "FormControl"
+  | "InputType";
+
+type AnyTypeName = TypeName | DOMTypeName;
+
+type TypeForName<T extends AnyTypeName> = T extends "String"
   ? string
-  : T extends "Number"
-    ? number
-    : T extends "Boolean"
-      ? boolean
-      : T extends "BigInt"
-        ? bigint
-        : T extends "Symbol"
-          ? symbol
-          : T extends "Function"
-            ? FunctionType
-            : T extends "Object"
-              ? object
-              : T extends "Array"
-                ? unknown[]
+  : T extends "Undefined"
+    ? undefined
+    : T extends "Null"
+      ? null
+      : T extends "Number"
+        ? number
+        : T extends "Boolean"
+          ? boolean
+          : T extends "BigInt"
+            ? bigint
+            : T extends "Symbol"
+              ? symbol
+              : T extends "Object"
+                ? object
                 : T extends "Date"
                   ? Date
-                  : T extends "IterableObj"
-                    ? Iterable<unknown>
-                    : T extends "Null"
-                      ? null
-                      : T extends "Undefined"
-                        ? undefined
+                  : T extends "Function"
+                    ? FunctionType
+                    : T extends "Array"
+                      ? unknown[]
+                      : T extends "IterableObj"
+                        ? Iterable<unknown>
                         : T extends "Nullish"
-                          ? null | undefined
-                          : never;
-
-export type ParseTypeExpression<S extends string> =
-  S extends `${infer Left}Or${infer Right}`
-    ? ParseTypeExpression<Left> | ParseTypeExpression<Right>
-    : NormalizeTypeName<S> extends TypeName
-      ? TypeForName<NormalizeTypeName<S>>
-      : never;
+                          ? Nullish
+                          : T extends "Falsy"
+                            ? Falsy
+                            : T extends "Node"
+                              ? Node
+                              : T extends "Element"
+                                ? Element
+                                : T extends "HTML"
+                                  ? HTMLElement
+                                  : T extends "SVG"
+                                    ? SVGElement
+                                    : T extends "Input"
+                                      ? HTMLInputElement
+                                      : T extends "Dialog"
+                                        ? HTMLDialogElement
+                                        : T extends "File"
+                                          ? File
+                                          : T extends "FormControl"
+                                            ? FormControl
+                                            : T extends "InputType"
+                                              ? InputType
+                                              : T extends "NaNType"
+                                                ? NaNType
+                                                : never;
 
 // Strips one trailing "s" if doing so lands on a real TypeName, e.g.
 // "Strings" -> "String". Lets "are" chains accept a pluralized spelling.
-type NormalizeTypeName<S extends string> = S extends TypeName
+type NormalizeTypeName<S extends string> = S extends AnyTypeName
   ? S
   : S extends `${infer Base}s`
-    ? Base extends TypeName
+    ? Base extends AnyTypeName
       ? Base
       : S
     : S;
 
-export type PredicateType<K extends string> = K extends `is${infer Expression}`
+type ParseTypeExpression<S extends string> =
+  S extends `${infer Left}Or${infer Right}`
+    ? ParseTypeExpression<Left> | ParseTypeExpression<Right>
+    : NormalizeTypeName<S> extends AnyTypeName
+      ? TypeForName<NormalizeTypeName<S>>
+      : never;
+
+// Strips a leading prefix ("is"/"are") and parses what's left as a type
+// expression, e.g. "isStringOrNumber" -> ParseTypeExpression<"StringOrNumber">.
+type ExpressionType<
+  K extends string,
+  Prefix extends string,
+> = K extends `${Prefix}${infer Expression}`
   ? ParseTypeExpression<Expression>
   : never;
-
-export type TypePredicate<K extends string> = (
-  value: unknown,
-) => value is PredicateType<K>;
-
-export type ArePredicateType<K extends string> =
-  K extends `are${infer Expression}` ? ParseTypeExpression<Expression> : never;
-
-export type AreTypePredicate<K extends string> = (
-  vals: Iterable<unknown>,
-) => vals is ArePredicateType<K>[];
 
 // Keys with up to two "Or"s (three chained types) get precise type-guard
 // typing; longer chains still work at runtime but fall back to the plain
 // boolean-predicate index signature.
-type OrChain =
-  | TypeName
-  | `${TypeName}Or${TypeName}`
-  | `${TypeName}Or${TypeName}Or${TypeName}`;
+type OrChainOf<T extends string> = T | `${T}Or${T}` | `${T}Or${T}Or${T}`;
 
-export type ValidKey = `is${OrChain}`;
+// Every slot in the chain spelled consistently: all-bare (e.g.
+// "StringOrNumber") or all-plural (e.g. "StringsOrNumbers"). Mixed spellings
+// within one chain (e.g. "StringOrNumbers") still resolve fine at runtime and
+// via ExpressionType, they just don't get a precise/mandatory Check key -
+// letting each slot independently be bare-or-plural (T | `${T}s`) would make
+// OrChainOf's cross product 8x bigger at three chained types and blow past
+// TS's "type too complex" ceiling.
+type AreChainOf<T extends string> = OrChainOf<T> | OrChainOf<`${T}s`>;
 
-// Each type name in an "are" chain may optionally be pluralized (e.g.
-// "areStrings", "areStringsOrBooleansOrNumbers"), since "are" implies
-// multiple values. Mirrors `OrChain` above, capped at three chained types
-// for the same reason; longer chains fall back to the untyped index
-// signature below but still work at runtime (see `lookupChecker` in
-// check.ts).
-type TypeNamePlural = `${TypeName}s`;
-type TypeNamePluralizable = TypeName | TypeNamePlural;
+export type BaseIsCheck = (val: unknown) => boolean;
+export type BaseAreCheck = (vals: Iterable<unknown>) => boolean;
 
-type AreOrChain =
-  | TypeNamePluralizable
-  | `${TypeNamePluralizable}Or${TypeNamePluralizable}`
-  | `${TypeNamePluralizable}Or${TypeNamePluralizable}Or${TypeNamePluralizable}`;
-
-export type AreValidKey = `are${AreOrChain}`;
-
-export type Check = {
-  [K in ValidKey]: TypePredicate<K>;
+type CheckFor<T extends AnyTypeName> = {
+  [K in `is${OrChainOf<T>}`]: (
+    value: unknown,
+  ) => value is ExpressionType<K, "is">;
 } & {
-  [K in AreValidKey]: AreTypePredicate<K>;
+  [K in `are${AreChainOf<T>}`]: (
+    vals: Iterable<unknown>,
+  ) => vals is ExpressionType<K, "are">[];
 } & {
   [key: `are${string}`]: BaseAreCheck | undefined;
 } & {
-  [key: string]: BaseCheck | undefined;
+  [key: string]: BaseIsCheck | undefined;
 };
+
+export type Check = CheckFor<TypeName>;
+export type CheckDOM = CheckFor<DOMTypeName>;
